@@ -660,7 +660,7 @@ def review_suggestions(
             )
         else:
             candidates["funding_cash"] = (
-                "Maintain Regular Runway Checks",
+                "Schedule Regular Runway Checks",
                 "Keep reviewing your available cash and planned spending on a regular schedule so "
                 "your existing funding continues to support upcoming business plans.",
             )
@@ -707,7 +707,7 @@ def review_suggestions(
                 else "future growth stages"
             )
             candidates["funding_strategy"] = (
-                "Align Funding With Upcoming Goals",
+                "Plan Ahead for Future Funding",
                 f"Review how your existing funding supports {stage_hint} and map out fundraising "
                 "timelines well before additional capital is needed.",
             )
@@ -766,7 +766,7 @@ def review_suggestions(
             )
         else:
             candidates["milestones"] = (
-                "Maintain Your Milestone Cadence",
+                "Keep Tracking Upcoming Milestones",
                 "Continue setting measurable goals and reviewing completed milestones periodically "
                 "to sustain steady operational progress.",
             )
@@ -825,7 +825,7 @@ def review_suggestions(
             )
         else:
             candidates["team_network"] = (
-                "Maintain Clear Team Governance",
+                "Keep Team Responsibilities Clear",
                 "Continue reviewing role clarity and regular coordination across founders, staff, "
                 "directors, and advisors as operations evolve.",
             )
@@ -863,7 +863,7 @@ def review_suggestions(
                 )
             else:
                 candidates["investors"] = (
-                    "Maintain Regular Investor Updates",
+                    "Keep Investor Updates Regular",
                     f"Continue sharing concise periodic updates with your {backer_label} to keep "
                     "long-term alignment strong.",
                 )
@@ -1095,6 +1095,23 @@ def build_whatif_funding_options(funding_myr_val: float) -> list[float]:
 
 def format_myr_slider_value(val: float) -> str:
     return f"MYR {val:,.0f}" if float(val).is_integer() else f"MYR {val:,.2f}"
+
+
+def build_whatif_avg_options(avg_part_val: float) -> list[float]:
+    """Build 0.5-step investor-per-round options while preserving exact fractional baseline."""
+    baseline = max(0.0, float(avg_part_val))
+    max_val = max(16.0, float(int(baseline) + 6))
+    n_steps = int(round(max_val * 2.0))
+    opts = {round(i * 0.5, 4) for i in range(n_steps + 1)}
+    opts.add(baseline)
+    return sorted(opts)
+
+
+def format_avg_slider_value(val: float) -> str:
+    v = float(val)
+    if isclose(v * 2.0, round(v * 2.0), abs_tol=1e-9):
+        return f"{v:.1f}"
+    return f"{v:.2f}"
 
 
 def _reset_whatif_sliders(
@@ -1772,10 +1789,17 @@ def render_assess_page(artifact: dict[str, Any]) -> None:
                 cur_wf_funding = min(funding_opts, key=lambda x: abs(x - cur_wf_funding))
             st.session_state["whatif_funding_myr"] = cur_wf_funding
 
+            avg_opts = build_whatif_avg_options(float(assessment["avg_participants"]))
+            cur_wf_avg = max(
+                0.0, float(st.session_state.get("whatif_avg_participants", assessment["avg_participants"]))
+            )
+            if cur_wf_avg not in avg_opts:
+                cur_wf_avg = min(avg_opts, key=lambda x: abs(x - cur_wf_avg))
+            st.session_state["whatif_avg_participants"] = cur_wf_avg
+
             max_milestones_slider = max(12, int(assessment["milestones"]) + 6)
             max_rel_slider = max(40, int(assessment["relationships"]) + 15)
             max_rounds_slider = max(10, int(assessment["funding_rounds"]) + 4)
-            max_avg_slider = max(16.0, float(assessment["avg_participants"]) + 6.0)
 
             w_left, w_right = st.columns([1.2, 1.0], gap="large")
             with w_left:
@@ -1806,13 +1830,15 @@ def render_assess_page(artifact: dict[str, Any]) -> None:
                     step=1,
                     key="whatif_rounds",
                 )
-                sim_avg_participants = st.slider(
+                sim_avg_participants = st.select_slider(
                     "Average Investors per Round",
-                    min_value=0.0,
-                    max_value=float(max_avg_slider),
-                    step=0.5,
+                    options=avg_opts,
+                    format_func=format_avg_slider_value,
+                    disabled=(sim_rounds == 0),
                     key="whatif_avg_participants",
                 )
+                if sim_rounds == 0:
+                    st.caption("Treated as 0.0 automatically when Number of Funding Rounds is 0.")
 
             effective_sim_avg = 0.0 if sim_rounds == 0 else sim_avg_participants
             sim_row = build_model_input(
