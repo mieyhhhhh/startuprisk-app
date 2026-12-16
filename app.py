@@ -590,12 +590,16 @@ def friendly_range_advisories(row: pd.DataFrame, funding_myr: float) -> list[str
 def review_suggestions(
     row: pd.DataFrame,
     funding_myr: float,
+    score: float,
+    factors: pd.DataFrame | None = None,
     series_summary: str = NO_SERIES_LABEL,
 ) -> list[tuple[str, str]]:
-    """Return 4 practical, non-causal review prompts grounded strictly in user-entered profile inputs.
+    """Return 4 concise, practical, non-causal next-step recommendations tailored to user inputs.
 
-    Kept intentionally independent from model feature attributions and free of invented financial
-    assumptions (profitability, monthly expenses, cash flow, or customer counts).
+    Adjusts tone/urgency using the illustrative score band (low/moderate/high) and prioritizes
+    topics related to verified top local factors when available, while never inventing financial
+    figures (cash balance, expenses, revenue, profitability, or customers) or claiming guaranteed
+    risk reduction.
     """
     values = row.iloc[0]
     industry = format_industry(str(values["category_code"]))
@@ -605,141 +609,326 @@ def review_suggestions(
     avg_part = float(values["avg_participants"])
     has_angel = int(values["has_angel"]) == 1
     has_vc = int(values["has_VC"]) == 1
+    has_series = bool(series_summary and series_summary != NO_SERIES_LABEL)
 
-    suggestions: list[tuple[str, str]] = []
+    band_cls, _, _ = classify_risk_band(score)
+    urgency = {"band-low": "low", "band-mod": "mod", "band-high": "high"}[band_cls]
 
-    # 1. Funding & Stage Records
+    candidates: dict[str, tuple[str, str]] = {}
+
+    # 1. Cash Runway / Funding Records (Total Funding Raised)
     if funding_myr == 0 and rounds == 0:
-        suggestions.append(
-            (
-                "Funding & Stage Planning",
-                "You recorded MYR 0 in funding and 0 completed rounds. You can review whether "
-                "your current goals suit a self-funded path or whether organizing materials for an "
-                "initial external round fits your stage.",
+        if urgency == "high":
+            candidates["funding_cash"] = (
+                "Review Your Cash Runway",
+                "Prioritise checking your available cash and monthly expenses to estimate how long "
+                "your startup can operate while self-funded. Review essential spending first before "
+                "taking on new commitments.",
             )
-        )
-    elif rounds > 0 and funding_myr == 0:
-        suggestions.append(
-            (
-                "Funding Record Check",
-                f"You entered {rounds:,} completed funding round{'s' if rounds != 1 else ''} with "
-                "MYR 0 in total funding raised. Review your funding records to make sure the total "
-                "MYR amount reflects all completed rounds accurately.",
+        elif urgency == "mod":
+            candidates["funding_cash"] = (
+                "Review Your Cash Runway",
+                "Check your available cash and monthly expenses to estimate how long your startup "
+                "can operate without external funding. Review your budget regularly so spending "
+                "stays aligned with your plans.",
             )
+        else:
+            candidates["funding_cash"] = (
+                "Monitor Your Cash Runway",
+                "Continue checking your available cash and planned spending periodically so your "
+                "self-funded operations stay comfortable as activities grow.",
+            )
+    elif funding_myr == 0 and rounds > 0:
+        candidates["funding_cash"] = (
+            "Confirm Your Funding Records",
+            "Check your total MYR funding amount across completed rounds so your financial summary "
+            "is accurate before reviewing your runway or planning next steps.",
         )
     else:
-        stage_note = (
-            f" ({series_summary})"
-            if series_summary and series_summary != NO_SERIES_LABEL
-            else " (no Series A–D rounds recorded)"
-        )
-        suggestions.append(
-            (
-                "Funding Stage Alignment",
-                f"Your profile shows MYR {funding_myr:,.0f} across {rounds:,} completed funding "
-                f"round{'s' if rounds != 1 else ''}{stage_note}. Review how your upcoming business "
-                "plans align with your recorded funding stage before deciding on any next raise.",
+        if urgency == "high":
+            candidates["funding_cash"] = (
+                "Review Your Cash Runway",
+                "Prioritise checking your available cash and monthly expenses to estimate how long "
+                "your startup can operate without additional funding. Identify which planned costs "
+                "can be paced if needed.",
             )
-        )
+        elif urgency == "mod":
+            candidates["funding_cash"] = (
+                "Review Your Cash Runway",
+                "Check your available cash and monthly expenses to estimate how long your startup "
+                "can operate without additional funding. Keep a clear view of upcoming commitments.",
+            )
+        else:
+            candidates["funding_cash"] = (
+                "Maintain Regular Runway Checks",
+                "Keep reviewing your available cash and planned spending on a regular schedule so "
+                "your existing funding continues to support upcoming business plans.",
+            )
 
-    # 2. Key Milestones Reached
+    # 2. Funding Strategy (Funding Rounds & Series Stage)
+    if rounds == 0:
+        if urgency == "high":
+            candidates["funding_strategy"] = (
+                "Review Your Funding Options",
+                "Decide early whether continuing self-funded fits your near-term plans or whether "
+                "preparing for an initial funding round, grant, or financing option makes sense.",
+            )
+        elif urgency == "mod":
+            candidates["funding_strategy"] = (
+                "Plan Your Funding Path",
+                "Check whether your upcoming goals fit a self-funded approach, or list what "
+                "records and milestones you would need before approaching outside investors.",
+            )
+        else:
+            candidates["funding_strategy"] = (
+                "Keep Future Funding Options Ready",
+                "Keep your operating records and goals well organised so you are prepared if you "
+                "later decide to explore external funding or Malaysian startup programmes.",
+            )
+    else:
+        if urgency == "high":
+            candidates["funding_strategy"] = (
+                "Review Your Funding Strategy",
+                "Check closely how your existing funding supports your immediate business goals "
+                "before planning another fundraising round. Prepare key milestones and timelines "
+                "well ahead of any new raise.",
+            )
+        elif urgency == "mod":
+            candidates["funding_strategy"] = (
+                "Review Your Funding Strategy",
+                "Check how your existing funding supports your upcoming business goals before "
+                "planning another fundraising round. Clarify what progress you want to show before "
+                "starting investor conversations.",
+            )
+        else:
+            stage_hint = (
+                "your next stage of expansion"
+                if has_series
+                else "future growth stages"
+            )
+            candidates["funding_strategy"] = (
+                "Align Funding With Upcoming Goals",
+                f"Review how your existing funding supports {stage_hint} and map out fundraising "
+                "timelines well before additional capital is needed.",
+            )
+
+    # 3. Key Milestones Reached
     if milestones == 0:
-        suggestions.append(
-            (
-                "Documenting Business Milestones",
-                "You entered 0 completed milestones so far. Consider listing 1 to 2 concrete "
-                "operational targets—such as completing a product release, formal registration, or "
-                "pilot launch—so progress is clearly tracked.",
+        if urgency == "high":
+            candidates["milestones"] = (
+                "Set Your First Business Milestone",
+                "Prioritise choosing one concrete, measurable goal—such as completing a product "
+                "release or pilot—and set a clear target date to review progress.",
             )
-        )
+        elif urgency == "mod":
+            candidates["milestones"] = (
+                "Set Your Next Business Milestone",
+                "Identify a clear, measurable business goal and set a target date so your team "
+                "can track execution step by step.",
+            )
+        else:
+            candidates["milestones"] = (
+                "Document Your Upcoming Milestones",
+                "Write down your next measurable operational goal and target date so progress "
+                "remains easy to monitor over time.",
+            )
     elif milestones <= 2:
-        suggestions.append(
-            (
-                "Next Operational Milestones",
-                f"You recorded {milestones:,} completed milestone{'s' if milestones != 1 else ''}. "
-                "Setting clear definitions and timelines for your next 1 to 2 operational deliverables "
-                "can help keep team execution structured.",
+        if urgency == "high":
+            candidates["milestones"] = (
+                "Focus on One Priority Milestone",
+                "Choose the single most important measurable goal for your startup right now and "
+                "set a firm target date to review progress.",
             )
-        )
+        elif urgency == "mod":
+            candidates["milestones"] = (
+                "Set Your Next Business Milestone",
+                "Identify your next measurable business goal and set a target date to track "
+                "progress consistently.",
+            )
+        else:
+            candidates["milestones"] = (
+                "Track Your Next Business Milestone",
+                "Set a clear target date for your next measurable goal and review completed "
+                "deliverables regularly to keep momentum steady.",
+            )
     else:
-        suggestions.append(
-            (
-                "Milestone Documentation & Continuity",
-                f"You recorded {milestones:,} completed milestones. Keeping a concise log of "
-                "achieved deliverables and clear criteria for upcoming goals helps keep stakeholders "
-                "aligned as operations evolve.",
+        if urgency == "high":
+            candidates["milestones"] = (
+                "Prioritise Essential Milestones",
+                "Review your upcoming goals and focus team effort on the most critical deliverables "
+                "with realistic target dates.",
             )
-        )
+        elif urgency == "mod":
+            candidates["milestones"] = (
+                "Set Your Next Business Milestone",
+                "Define clear success criteria and a target date for your next measurable business "
+                "goal so progress stays on track.",
+            )
+        else:
+            candidates["milestones"] = (
+                "Maintain Your Milestone Cadence",
+                "Continue setting measurable goals and reviewing completed milestones periodically "
+                "to sustain steady operational progress.",
+            )
 
-    # 3. Formal Professional Relationships
+    # 4. Team & Professional Relationships
     if relationships == 0:
-        suggestions.append(
-            (
-                "Core Team & Formal Roles",
-                "You entered 0 formal professional relationships (founders, employees, directors, "
-                "or official advisors). Confirm whether your founding team or registered directors "
-                "should be included, and review whether formal advisory roles could support your work.",
+        if urgency == "high":
+            candidates["team_network"] = (
+                "Clarify Core Roles & Advisors",
+                "Prioritise confirming who handles essential operations, product, and compliance "
+                "tasks, and consider bringing in formal advisors where specialist support is needed.",
             )
+        elif urgency == "mod":
+            candidates["team_network"] = (
+                "Check Core Roles & Support",
+                "Review how key operational tasks are covered and consider whether formal advisors "
+                "or mentors could help fill important skill gaps.",
+            )
+        else:
+            candidates["team_network"] = (
+                "Map Your Core Roles & Advisors",
+                "Keep a clear view of core responsibilities and consider structured advisory "
+                "support as your startup expands.",
+            )
+    elif relationships <= 5:
+        if urgency == "high":
+            candidates["team_network"] = (
+                "Check Team Responsibilities",
+                "Prioritise reviewing whether key tasks and decision-making roles are clearly "
+                "assigned among your team members and advisors so nothing critical is missed.",
+            )
+        elif urgency == "mod":
+            candidates["team_network"] = (
+                "Check Team Responsibilities",
+                "Review whether important responsibilities and decision-making roles are clearly "
+                "assigned among your team members.",
+            )
+        else:
+            candidates["team_network"] = (
+                "Keep Team Responsibilities Clear",
+                "Periodically check that responsibilities and decision-making roles remain clearly "
+                "defined among your team members and advisors.",
+            )
+    else:
+        if urgency == "high":
+            candidates["team_network"] = (
+                "Review Team Roles & Coordination",
+                "Prioritise checking decision-making roles and reporting lines across your team, "
+                "directors, and advisors so everyone stays focused on top priorities.",
+            )
+        elif urgency == "mod":
+            candidates["team_network"] = (
+                "Check Team Responsibilities",
+                "Review whether important responsibilities and decision-making roles remain "
+                "clearly assigned across your growing team and advisors.",
+            )
+        else:
+            candidates["team_network"] = (
+                "Maintain Clear Team Governance",
+                "Continue reviewing role clarity and regular coordination across founders, staff, "
+                "directors, and advisors as operations evolve.",
+            )
+
+    # 5. Investor Alignment (when external funding rounds or Angel/VC investors are recorded)
+    if rounds > 0 or has_angel or has_vc:
+        if rounds > 0 and avg_part == 0:
+            candidates["investors"] = (
+                "Verify Your Investor Records",
+                "Double-check the number of investors in each completed round so your shareholder "
+                "and funding records are complete and accurate.",
+            )
+        else:
+            backer_names = [
+                name
+                for flag, name in ((has_angel, "angel"), (has_vc, "VC"))
+                if flag
+            ]
+            backer_label = (
+                f"{' and '.join(backer_names)} investors"
+                if backer_names
+                else "investors"
+            )
+            if urgency == "high":
+                candidates["investors"] = (
+                    "Align Early With Your Investors",
+                    f"Schedule a focused check-in with your {backer_label} to share clear progress "
+                    "updates and align on key business priorities.",
+                )
+            elif urgency == "mod":
+                candidates["investors"] = (
+                    "Keep Investor Updates Consistent",
+                    f"Set a simple update routine with your {backer_label} covering goals, "
+                    "timelines, and key decisions so expectations stay clear.",
+                )
+            else:
+                candidates["investors"] = (
+                    "Maintain Regular Investor Updates",
+                    f"Continue sharing concise periodic updates with your {backer_label} to keep "
+                    "long-term alignment strong.",
+                )
+
+    # 6. Industry Sector Planning & Compliance
+    if urgency == "high":
+        candidates["industry_ops"] = (
+            f"Review {industry} Sector Risks",
+            f"Prioritise checking key operational, licensing, and competitive risks in the "
+            f"{industry} sector before committing to major new spending.",
         )
-    elif relationships <= 3:
-        suggestions.append(
-            (
-                "Team & Advisory Coverage",
-                f"You recorded {relationships:,} formal professional "
-                f"relationship{'s' if relationships != 1 else ''}. Reviewing key responsibilities "
-                "across founders, staff, directors, and advisors can help spot operational gaps early.",
-            )
+    elif urgency == "mod":
+        candidates["industry_ops"] = (
+            f"Review Your {industry} Sector Plan",
+            f"Check key market expectations, regulatory requirements, and operational risks in "
+            f"the {industry} sector as part of your regular business review.",
         )
     else:
-        suggestions.append(
-            (
-                "Role Clarity & Governance",
-                f"You recorded {relationships:,} individuals formally associated with your startup. "
-                "Periodically reviewing role clarity and decision responsibilities among founders, "
-                "employees, directors, and advisors helps keep coordination smooth.",
-            )
+        candidates["industry_ops"] = (
+            f"Monitor {industry} Sector Changes",
+            f"Keep reviewing market shifts, compliance updates, and Malaysian support programmes "
+            f"relevant to the {industry} sector.",
         )
 
-    # 4. Investor Participation & Industry Context
-    if rounds > 0 and avg_part == 0:
-        suggestions.append(
-            (
-                "Per-Round Investor Records",
-                f"You entered {rounds:,} completed funding round{'s' if rounds != 1 else ''} with "
-                "0 investors per round. Check your per-round investor counts in Section 02 so your "
-                "investor participation details are complete.",
-            )
-        )
-    elif rounds > 0:
-        backers = [
-            name
-            for flag, name in ((has_angel, "Angel Investor"), (has_vc, "Venture Capital Investor"))
-            if flag
-        ]
-        backer_text = (
-            f" including {' and '.join(backers)} participation"
-            if backers
-            else ""
-        )
-        suggestions.append(
-            (
-                "Investor Communication & Sector Focus",
-                f"Your entries show an average of {avg_part:.1f} investor(s) per round{backer_text} "
-                f"in the {industry} sector. Reviewing regular update schedules and governance "
-                "expectations with your backers can support clear alignment.",
-            )
-        )
-    else:
-        suggestions.append(
-            (
-                f"{industry} Sector Readiness",
-                f"Operating in the {industry} sector without formal external funding rounds yet, "
-                "you can review relevant Malaysian industry programs, regulatory requirements, and "
-                "mentorship networks suited to your sector.",
-            )
-        )
+    # Prioritise topics thoughtfully:
+    # 1) Immediate data-consistency checks if present
+    ordered_keys: list[str] = []
+    if funding_myr == 0 and rounds > 0:
+        ordered_keys.append("funding_cash")
+    if rounds > 0 and avg_part == 0 and "investors" in candidates:
+        ordered_keys.append("investors")
 
-    return suggestions
+    # 2) Topics related to verified top local influencing factors (when available)
+    factor_to_bucket = {
+        "Total funding": "funding_cash",
+        "Funding rounds": "funding_strategy",
+        "Series A": "funding_strategy",
+        "Series B": "funding_strategy",
+        "Series C": "funding_strategy",
+        "Series D": "funding_strategy",
+        "Milestones achieved": "milestones",
+        "Business relationships": "team_network",
+        "Venture capital (VC)": "investors",
+        "Angel investment": "investors",
+        "Average participants": "investors",
+        "Industry": "industry_ops",
+    }
+    influences, inf_status = compute_relative_influences(factors, top_n=5)
+    if inf_status == "ok":
+        for item in influences:
+            bucket = factor_to_bucket.get(item["raw_factor"])
+            if bucket and bucket in candidates and bucket not in ordered_keys:
+                ordered_keys.append(bucket)
+
+    # 3) Input-driven fallback order (also used when feature influence cannot be verified)
+    fallback_order = (
+        ["funding_cash", "milestones", "team_network", "funding_strategy", "industry_ops"]
+        if rounds == 0
+        else ["funding_cash", "funding_strategy", "milestones", "team_network", "investors", "industry_ops"]
+    )
+    for bucket in fallback_order:
+        if bucket in candidates and bucket not in ordered_keys:
+            ordered_keys.append(bucket)
+
+    return [candidates[k] for k in ordered_keys[:4]]
 
 
 def format_round_investors_summary(round_investors: Sequence[int]) -> str:
@@ -767,6 +956,10 @@ def build_summary_csv(assessment: dict[str, Any]) -> bytes:
     else:
         top_drivers = "Factor influence details unavailable."
 
+    review_summary = " | ".join(
+        f"{topic}: {advice}" for topic, advice in assessment.get("suggestions", [])
+    )
+
     record = {
         "Assessment Date": assessment["timestamp"],
         "Startup Name": assessment["startup_name"] or "Not specified",
@@ -786,6 +979,7 @@ def build_summary_csv(assessment: dict[str, Any]) -> bytes:
         "Estimated Closure Risk Score": displayed_score,
         "Illustrative Risk Category": f"{band_label} (illustrative only)",
         "Top 5 Influencing Factors": top_drivers,
+        "What Should You Review Next": review_summary,
         "Disclaimer": SHORT_DISCLAIMER,
     }
     return pd.DataFrame([record]).to_csv(index=False).encode("utf-8")
@@ -875,8 +1069,8 @@ def build_printable_html_report(assessment: dict[str, Any]) -> bytes:
     {factor_rows}
   </table>
   <p class="sub-note">These percentages show each factor's relative influence on your model prediction, not the percentage chance of business failure.</p>
-  <h2>What You Can Review Next</h2>
-  <p class="sub-note">Suggested areas to review based on your startup information (separate from the model's factor calculation).</p>
+  <h2>What Should You Review Next?</h2>
+  <p class="sub-note">Practical steps to help you review potential business risks. These prompts are general planning guides and do not guarantee lower business failure risk.</p>
   <ul>{review_items}</ul>
   <div class="disclaimer">
     <strong>Important Note:</strong> {escape(SHORT_DISCLAIMER)}
@@ -1355,7 +1549,13 @@ def render_assess_page(artifact: dict[str, Any]) -> None:
             LOGGER.exception("Failed to compute factor breakdown.")
 
         series_summary_str = format_series_summary(series_map, no_series_funding)
-        suggestions = review_suggestions(row, float(funding_myr), series_summary_str)
+        suggestions = review_suggestions(
+            row,
+            float(funding_myr),
+            score,
+            factors=factors,
+            series_summary=series_summary_str,
+        )
         assessment = {
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "startup_name": startup_name.strip(),
@@ -1512,19 +1712,24 @@ def render_assess_page(artifact: dict[str, Any]) -> None:
             )
 
     st.write("")
-    # 3. What You Can Review Next (Separate from model factor calculation)
+    # 3. What Should You Review Next? (Practical, personalised next steps)
     with st.container(border=True, key="panel-review"):
+        review_cards_html = "".join(
+            '<div class="sr-review-item">'
+            f'<div class="sr-review-title">{escape(topic)}</div>'
+            f'<p class="sr-review-body">{escape(advice)}</p>'
+            "</div>"
+            for topic, advice in assessment["suggestions"]
+        )
         st.html(
             '<span class="sr-chip">03 / NEXT STEPS</span>'
-            '<h3 class="sr-panel-title">What You Can Review Next</h3>'
-            '<p class="sr-panel-desc">Suggested areas to review based on your startup information.</p>'
-        )
-        for topic, advice in assessment["suggestions"]:
-            st.markdown(f"- **{topic}:** {advice}")
-        st.html(
+            '<h3 class="sr-panel-title">What Should You Review Next?</h3>'
+            '<p class="sr-panel-desc">Practical steps to help you review potential business risks.</p>'
+            f'<div class="sr-review-grid">{review_cards_html}</div>'
             '<p class="sr-review-footnote">'
-            "These review prompts are based strictly on the details you entered and are separate from "
-            "the model's calculated factor influences. Following them does not guarantee future business outcomes."
+            "These practical steps are general planning prompts tailored to your profile and "
+            "illustrative risk category. They are not proven solutions to the model's score and "
+            "do not guarantee lower business failure risk."
             "</p>"
         )
 
