@@ -1,0 +1,23 @@
+feature,dtype,input_mapping_note
+relationships,int64,Original data definition is UNVERIFIED; confirm before deployment
+funding_rounds,int64,"Confirm user can supply current value, correct units, and missing policy"
+funding_total_usd,int64,Funding recorded up to assessment; convert MYR/USD with dated rate
+milestones,int64,"Confirm user can supply current value, correct units, and missing policy"
+category_code,object,Industry selection; verify exact source category values
+is_software,int64,Auto-derive from selected industry; validate source coding
+is_web,int64,Auto-derive from selected industry; validate source coding
+is_mobile,int64,Auto-derive from selected industry; validate source coding
+is_enterprise,int64,Auto-derive from selected industry; validate source coding
+is_advertising,int64,Auto-derive from selected industry; validate source coding
+is_gamesvideo,int64,Auto-derive from selected industry; validate source coding
+is_ecommerce,int64,Auto-derive from selected industry; validate source coding
+is_biotech,int64,Auto-derive from selected industry; validate source coding
+is_consulting,int64,Auto-derive from selected industry; validate source coding
+is_othercategory,int64,Auto-derive from selected industry; validate source coding
+has_VC,int64,User funding-round history; derive original 0/1 coding
+has_angel,int64,User funding-round history; derive original 0/1 coding
+has_roundA,int64,User funding-round history; derive original 0/1 coding
+has_roundB,int64,User funding-round history; derive original 0/1 coding
+has_roundC,int64,User funding-round history; derive original 0/1 coding
+has_roundD,int64,User funding-round history; derive original 0/1 coding
+avg_participants,float64,Original data definition is UNVERIFIED; confirm before deployment

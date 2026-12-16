@@ -1,0 +1,40 @@
+{
+  "model": "XGBoost",
+  "procedure": "Full eligible 22",
+  "features": [
+    "relationships",
+    "funding_rounds",
+    "funding_total_usd",
+    "milestones",
+    "category_code",
+    "is_software",
+    "is_web",
+    "is_mobile",
+    "is_enterprise",
+    "is_advertising",
+    "is_gamesvideo",
+    "is_ecommerce",
+    "is_biotech",
+    "is_consulting",
+    "is_othercategory",
+    "has_VC",
+    "has_angel",
+    "has_roundA",
+    "has_roundB",
+    "has_roundC",
+    "has_roundD",
+    "avg_participants"
+  ],
+  "n_features": 22,
+  "nested_outer_accuracy_pct": 78.4574370288656,
+  "nested_outer_closed_F1_pct": 66.42445892016929,
+  "candidate_procedures": [
+    "Full eligible 22",
+    "MI filter + SFS",
+    "MI-ranked Top-8 exhaustive combinations"
+  ],
+  "selection_basis": "Six nested-CV candidates: outer accuracy; Closed F1 secondary; feature count tertiary",
+  "selected_before_revised_final_test": true,
+  "original_CSV_SHA256": "48fb89d773ad5552511f61561a4a3d7f01b94224ecfaaec40dd719b6db1d998c",
+  "test_caution": "Original holdout results were previously viewed in earlier project revision; avoid test-based retuning."
+}

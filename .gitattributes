@@ -1,0 +1,4 @@
+# Preserve exact binary bytes so dataset SHA-256 & joblib pickles remain identical on Linux/Windows
+*.csv -text
+*.joblib binary
+*.json -text

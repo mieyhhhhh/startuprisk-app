@@ -1,0 +1,12 @@
+{
+  "MI_max_null_95th_pct_cutoff": 0.04310783280672241,
+  "permutations": 100,
+  "threshold_method": "95th percentile of maximum null MI over all eligible features",
+  "screened_features": [
+    "relationships",
+    "funding_total_usd",
+    "milestones",
+    "category_code"
+  ],
+  "screened_n": 4
+}
