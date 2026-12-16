@@ -635,8 +635,8 @@ def review_suggestions(
         else:
             candidates["funding_cash"] = (
                 "Monitor Your Cash Runway",
-                "Continue checking your available cash and planned spending periodically so your "
-                "self-funded operations stay comfortable as activities grow.",
+                "Check your available cash and planned spending periodically so self-funded "
+                "operations stay manageable as activities grow.",
             )
     elif funding_myr == 0 and rounds > 0:
         candidates["funding_cash"] = (
@@ -661,8 +661,8 @@ def review_suggestions(
         else:
             candidates["funding_cash"] = (
                 "Schedule Regular Runway Checks",
-                "Keep reviewing your available cash and planned spending on a regular schedule so "
-                "your existing funding continues to support upcoming business plans.",
+                "Review your available cash and planned spending on a regular schedule so your "
+                "existing funding supports upcoming business plans.",
             )
 
     # 2. Funding Strategy (Funding Rounds & Series Stage)
@@ -681,8 +681,8 @@ def review_suggestions(
             )
         else:
             candidates["funding_strategy"] = (
-                "Keep Future Funding Options Ready",
-                "Keep your operating records and goals well organised so you are prepared if you "
+                "Prepare Future Funding Records",
+                "Organise your operating records and goals clearly so you are prepared if you "
                 "later decide to explore external funding or Malaysian startup programmes.",
             )
     else:
@@ -766,9 +766,9 @@ def review_suggestions(
             )
         else:
             candidates["milestones"] = (
-                "Keep Tracking Upcoming Milestones",
-                "Continue setting measurable goals and reviewing completed milestones periodically "
-                "to sustain steady operational progress.",
+                "Plan Your Next Business Milestone",
+                "Set measurable goals with target dates and review completed milestones "
+                "periodically to track operational progress.",
             )
 
     # 4. Team & Professional Relationships
@@ -788,7 +788,7 @@ def review_suggestions(
         else:
             candidates["team_network"] = (
                 "Map Your Core Roles & Advisors",
-                "Keep a clear view of core responsibilities and consider structured advisory "
+                "Outline core responsibilities clearly and consider structured advisory "
                 "support as your startup expands.",
             )
     elif relationships <= 5:
@@ -806,9 +806,9 @@ def review_suggestions(
             )
         else:
             candidates["team_network"] = (
-                "Keep Team Responsibilities Clear",
-                "Periodically check that responsibilities and decision-making roles remain clearly "
-                "defined among your team members and advisors.",
+                "Check Team Responsibilities",
+                "Review periodically whether responsibilities and decision-making roles are "
+                "clearly defined among your team members and advisors.",
             )
     else:
         if urgency == "high":
@@ -820,14 +820,14 @@ def review_suggestions(
         elif urgency == "mod":
             candidates["team_network"] = (
                 "Check Team Responsibilities",
-                "Review whether important responsibilities and decision-making roles remain "
-                "clearly assigned across your growing team and advisors.",
+                "Review whether important responsibilities and decision-making roles are clearly "
+                "assigned across your team and advisors.",
             )
         else:
             candidates["team_network"] = (
-                "Keep Team Responsibilities Clear",
-                "Continue reviewing role clarity and regular coordination across founders, staff, "
-                "directors, and advisors as operations evolve.",
+                "Review Team Roles & Responsibilities",
+                "Check role clarity and coordination routines across founders, staff, directors, "
+                "and advisors as operations evolve.",
             )
 
     # 5. Investor Alignment (when external funding rounds or Angel/VC investors are recorded)
@@ -857,15 +857,15 @@ def review_suggestions(
                 )
             elif urgency == "mod":
                 candidates["investors"] = (
-                    "Keep Investor Updates Consistent",
+                    "Set a Regular Investor Update Schedule",
                     f"Set a simple update routine with your {backer_label} covering goals, "
                     "timelines, and key decisions so expectations stay clear.",
                 )
             else:
                 candidates["investors"] = (
-                    "Keep Investor Updates Regular",
-                    f"Continue sharing concise periodic updates with your {backer_label} to keep "
-                    "long-term alignment strong.",
+                    "Set a Regular Investor Update Schedule",
+                    f"Consider sharing concise periodic updates with your {backer_label} covering "
+                    "goals and progress to support clear alignment.",
                 )
 
     # 6. Industry Sector Planning & Compliance
@@ -884,8 +884,8 @@ def review_suggestions(
     else:
         candidates["industry_ops"] = (
             f"Monitor {industry} Sector Changes",
-            f"Keep reviewing market shifts, compliance updates, and Malaysian support programmes "
-            f"relevant to the {industry} sector.",
+            f"Review market shifts, compliance updates, and Malaysian support programmes "
+            f"relevant to the {industry} sector periodically.",
         )
 
     # Prioritise topics thoughtfully:
