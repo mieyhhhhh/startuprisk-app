@@ -1666,13 +1666,6 @@ def render_assess_page(artifact: dict[str, Any]) -> None:
             "rather than validated risk thresholds, and this score is not a guaranteed probability of "
             "future startup failure.</div>"
             "</div>"
-            '<p class="sr-score-explainer">'
-            "This score shows how closely your startup matches patterns of businesses that closed in the "
-            "historical dataset."
-            "</p>"
-            '<div class="sr-note">'
-            f"<strong>Important limitation</strong><br/>{escape(SHORT_DISCLAIMER)}"
-            "</div>"
             "</div>"
         )
 
